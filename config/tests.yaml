@@ -1189,17 +1189,17 @@ scenarios:
     url: https://${VCENTER_HOSTNAME}/sdk
     name: vsphere-8.0.3-1
 
-# MTV 5.1 NFC Belay shortlist (method: nfc → VDDKURL uses go-nfc image)
-- name: 1vm-1disk-50gb-35usage-cold-nfc-tc14-0
+# MTV 5.1 NFC Belay shortlist — IBM storage (method: nfc → VDDKURL uses go-nfc image)
+- name: 1vm-ibm-1disk-50gb-35usage-cold-fc-nfc-tc14-0
   testcase: 14.0
-  case: NET-FC-C-01V-STD-01
-  description: "1VM 1disk 50GB cold — NFC Belay (Netapp FC)"
-  VMsPrefix: rhel79-50gb-70usage-vm   # VMsPrefix
+  case: IBM-FC-C-01V-STD-01
+  description: "IBM 1VM 1disk 50GB cold FC — NFC Belay"
+  VMsPrefix: ibm-rhel79-50gb-70usage-fc-vm   # VMsPrefix
   total_vms: 1     # total_vms
   MigrationType: cold
   method: nfc
-  PlanMigrationName: 1vm-1disk-50gb-35usage-cold-nfc-tc14-0
-  TargetMigrationNS: 1vm-1disk-50gb-35usage-cold-nfc-tc14-0
+  PlanMigrationName: 1vm-ibm-1disk-50gb-35usage-cold-fc-nfc-tc14-0
+  TargetMigrationNS: 1vm-ibm-1disk-50gb-35usage-cold-fc-nfc-tc14-0
   SourceMTVns: openshift-mtv
   VDDKURL: ${NFC_IMAGE}
   MaxLoopCycles: 1
@@ -1207,16 +1207,16 @@ scenarios:
     url: https://${VCENTER_HOSTNAME}/sdk
     name: vsphere-8.0.3-1
 
-- name: 1vm-1disk-50gb-35usage-warm-nfc-tc14-1
+- name: 1vm-ibm-1disk-50gb-35usage-warm-iscsi-nfc-tc14-1
   testcase: 14.1
-  case: NET-ISC-W-01V-STD-01
-  description: "1VM 1disk 50GB warm — NFC Belay (Netapp ISCSI)"
-  VMsPrefix: rhel79-50gb-70usage-vm   # VMsPrefix
+  case: IBM-ISC-W-01V-STD-01
+  description: "IBM 1VM 1disk 50GB warm ISCSI — NFC Belay"
+  VMsPrefix: ibm-rhel79-50gb-70usage-iscsi-vm   # VMsPrefix
   total_vms: 1     # total_vms
   MigrationType: warm
   method: nfc
-  PlanMigrationName: 1vm-1disk-50gb-35usage-warm-nfc-tc14-1
-  TargetMigrationNS: 1vm-1disk-50gb-35usage-warm-nfc-tc14-1
+  PlanMigrationName: 1vm-ibm-1disk-50gb-35usage-warm-iscsi-nfc-tc14-1
+  TargetMigrationNS: 1vm-ibm-1disk-50gb-35usage-warm-iscsi-nfc-tc14-1
   SourceMTVns: openshift-mtv
   VDDKURL: ${NFC_IMAGE}
   MaxLoopCycles: 1
@@ -1275,17 +1275,17 @@ scenarios:
     url: https://${VCENTER_HOSTNAME}/sdk
     name: vsphere-8.0.3-1
 
-# MTV 5.1 Toehold shortlist (method: toehold; TOEHOLD_IMAGE path TBD)
-- name: 1vm-1disk-50gb-35usage-cold-toehold-tc15-0
+# MTV 5.1 Toehold shortlist — IBM storage (method: toehold; TOEHOLD_IMAGE path TBD)
+- name: 1vm-ibm-1disk-50gb-35usage-cold-fc-toehold-tc15-0
   testcase: 15.0
-  case: NET-FC-C-01V-STD-01
-  description: "1VM 1disk 50GB cold — Toehold (same shortlist as NFC)"
-  VMsPrefix: rhel79-50gb-70usage-vm   # VMsPrefix
+  case: IBM-FC-C-01V-STD-01
+  description: "IBM 1VM 1disk 50GB cold FC — Toehold"
+  VMsPrefix: ibm-rhel79-50gb-70usage-fc-vm   # VMsPrefix
   total_vms: 1     # total_vms
   MigrationType: cold
   method: toehold
-  PlanMigrationName: 1vm-1disk-50gb-35usage-cold-toehold-tc15-0
-  TargetMigrationNS: 1vm-1disk-50gb-35usage-cold-toehold-tc15-0
+  PlanMigrationName: 1vm-ibm-1disk-50gb-35usage-cold-fc-toehold-tc15-0
+  TargetMigrationNS: 1vm-ibm-1disk-50gb-35usage-cold-fc-toehold-tc15-0
   SourceMTVns: openshift-mtv
   VDDKURL: ${TOEHOLD_IMAGE}
   MaxLoopCycles: 1
@@ -1293,16 +1293,16 @@ scenarios:
     url: https://${VCENTER_HOSTNAME}/sdk
     name: vsphere-8.0.3-1
 
-- name: 1vm-1disk-50gb-35usage-warm-toehold-tc15-1
+- name: 1vm-ibm-1disk-50gb-35usage-warm-iscsi-toehold-tc15-1
   testcase: 15.1
-  case: NET-ISC-W-01V-STD-01
-  description: "1VM 1disk 50GB warm — Toehold (same shortlist as NFC)"
-  VMsPrefix: rhel79-50gb-70usage-vm   # VMsPrefix
+  case: IBM-ISC-W-01V-STD-01
+  description: "IBM 1VM 1disk 50GB warm ISCSI — Toehold"
+  VMsPrefix: ibm-rhel79-50gb-70usage-iscsi-vm   # VMsPrefix
   total_vms: 1     # total_vms
   MigrationType: warm
   method: toehold
-  PlanMigrationName: 1vm-1disk-50gb-35usage-warm-toehold-tc15-1
-  TargetMigrationNS: 1vm-1disk-50gb-35usage-warm-toehold-tc15-1
+  PlanMigrationName: 1vm-ibm-1disk-50gb-35usage-warm-iscsi-toehold-tc15-1
+  TargetMigrationNS: 1vm-ibm-1disk-50gb-35usage-warm-iscsi-toehold-tc15-1
   SourceMTVns: openshift-mtv
   VDDKURL: ${TOEHOLD_IMAGE}
   MaxLoopCycles: 1
