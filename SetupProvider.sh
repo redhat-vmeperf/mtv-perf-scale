@@ -28,6 +28,7 @@ spec:
   url: ${provider_url}
   settings:
     sdkEndpoint: vcenter
+    # VDDKURL from tests.yaml: ${VDDK_IMAGE_8} (method=vddk) or ${NFC_IMAGE} (method=nfc)
     vddkInitImage: ${VDDKURL}
   secret:
     name: ${ProviderSecretName}
@@ -114,6 +115,34 @@ MaxRetriesCycles=60    # 10min timeout
 
 # Check if HostNetwork is not defined from tests.yaml if not then set it to "vm"
 : ${HostNetwork="vmk"}
+
+# Migration method from tests.yaml (vddk default; nfc uses VDDKURL=${NFC_IMAGE})
+: ${method:=vddk}
+case "$method" in
+  vddk|nfc)
+    ;;
+  toehold)
+    echo "ERROR: method=toehold is not supported yet" >&2
+    exit 1
+    ;;
+  *)
+    echo "ERROR: unsupported method='$method' (expected: vddk|nfc)" >&2
+    exit 1
+    ;;
+esac
+
+if [[ -z "${VDDKURL}" ]]; then
+  echo "ERROR: VDDKURL is empty for method=$method" >&2
+  if [[ "$method" == "nfc" ]]; then
+    echo "  For NFC set NFC_IMAGE in Bitwarden (tests.yaml uses VDDKURL: \${NFC_IMAGE})" >&2
+  else
+    echo "  For VDDK set VDDK_IMAGE_8 in Bitwarden (tests.yaml uses VDDKURL: \${VDDK_IMAGE_8})" >&2
+  fi
+  exit 1
+fi
+
+echo "Migration method: ${method}"
+echo "Provider vddkInitImage: ${VDDKURL}"
 
 ClusterLogin
 
