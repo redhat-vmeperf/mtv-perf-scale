@@ -1415,6 +1415,79 @@ scenarios:
     url: https://${VCENTER_HOSTNAME}/sdk
     name: vsphere-8.0.3-1
 
+# Remaining IBM VDDK regressions mirrored to NFC (ordered: warm-FC → mixed → soak → multiplans)
+- name: 1vm-ibm-rhel79-50gb-70usage-warm-fc-nfc-tc14-13
+  testcase: "14.13"
+  case: IBM-FC-W-01V-STD-01
+  description: "IBM 1VM warm FC — NFC Belay"
+  VMsPrefix: ibm-rhel79-50gb-70usage-fc-vm   # VMsPrefix
+  total_vms: 1     # total_vms
+  MigrationType: warm
+  method: nfc
+  PlanMigrationName: 1vm-ibm-rhel79-50gb-70usage-warm-fc-nfc-tc14-13
+  TargetMigrationNS: 1vm-ibm-rhel79-50gb-70usage-warm-fc-nfc-tc14-13
+  SourceMTVns: openshift-mtv
+  VDDKURL: ${NFC_IMAGE}
+  MaxLoopCycles: 1
+  provider:
+    url: https://${VCENTER_HOSTNAME}/sdk
+    name: vsphere-8.0.3-1
+
+- name: 10vm-ibm-mixed-1disk-50gb-35usage-cold-fc-nfc-tc14-14
+  testcase: "14.14"
+  case: IBM-FC-C-10V-MOS-01
+  description: "IBM 10VMs mixed (5 RHEL + 5 Win) cold FC — NFC Belay"
+  # Mixed: 5 VMs ibm-rhel79-50gb-70usage-fc-vm + 5 VMs ibm-win2019-fc-vm (10 total)
+  VMsPrefix: "ibm-rhel79-50gb-70usage-fc-vm|ibm-win2019-fc-vm"     # VMsPrefix
+  total_vms: 10    # total_vms
+  MixedVMs: true
+  MigrationType: cold
+  method: nfc
+  PlanMigrationName: 10vm-ibm-mixed-1disk-50gb-35usage-cold-fc-nfc-tc14-14
+  TargetMigrationNS: 10vm-ibm-mixed-1disk-50gb-35usage-cold-fc-nfc-tc14-14
+  SourceMTVns: openshift-mtv
+  VDDKURL: ${NFC_IMAGE}
+  MaxLoopCycles: 1
+  provider:
+    url: https://${VCENTER_HOSTNAME}/sdk
+    name: vsphere-8.0.3-1
+
+- name: 50vm-soak-ibm-1disk-50gb-35usage-cold-fc-nfc-tc14-15
+  testcase: "14.15"
+  case: IBM-FC-C-50V-SOK-01
+  description: "IBM 50VMs soak cold FC (50 loops) — NFC Belay"
+  VMsPrefix: ibm-rhel79-50gb-70usage-fc-vm   # VMsPrefix
+  total_vms: 50    # total_vms
+  MigrationType: cold
+  method: nfc
+  PlanMigrationName: 50vm-soak-ibm-1disk-50gb-35usage-cold-fc-nfc-tc14-15
+  TargetMigrationNS: 50vm-soak-ibm-1disk-50gb-35usage-cold-fc-nfc-tc14-15
+  SourceMTVns: openshift-mtv
+  VDDKURL: ${NFC_IMAGE}
+  MaxLoopCycles: 50
+  provider:
+    url: https://${VCENTER_HOSTNAME}/sdk
+    name: vsphere-8.0.3-1
+
+- name: 10vms-ibm-50gb-35usage-warm-multiplans-fc-nfc-tc14-16
+  testcase: "14.16"
+  case: ANY-ANY-W-10V-MPL-01
+  description: "IBM 10vms multi-plan warm FC — NFC Belay"
+  VMsPrefix: ibm-rhel79-50gb-70usage-fc-vm   # VMsPrefix
+  total_vms: 10    # total_vms
+  NumOfPlans: 10
+  NumOfVMsPerPlan: 1
+  MigrationType: warm
+  method: nfc
+  PlanMigrationName: 10vms-ibm-50gb-35usage-warm-multiplans-fc-nfc-tc14-16
+  TargetMigrationNS: 10vms-ibm-50gb-35usage-warm-multiplans-fc-nfc-tc14-16
+  SourceMTVns: openshift-mtv
+  VDDKURL: ${NFC_IMAGE}
+  MaxLoopCycles: 1
+  provider:
+    url: https://${VCENTER_HOSTNAME}/sdk
+    name: vsphere-8.0.3-1
+
 # MTV 5.1 Toehold shortlist — IBM storage (method: toehold; TOEHOLD_IMAGE path TBD)
 - name: 1vm-ibm-1disk-50gb-35usage-cold-fc-toehold-tc15-0
   testcase: 15.0
