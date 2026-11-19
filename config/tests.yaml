@@ -1275,6 +1275,146 @@ scenarios:
     url: https://${VCENTER_HOSTNAME}/sdk
     name: vsphere-8.0.3-1
 
+- name: 1vm-ibm-1tb-cold-iscsi-nfc-tc14-5
+  testcase: 14.5
+  case: IBM-ISC-C-01V-LRG-01
+  description: "IBM 1VM 1TB cold ISCSI — NFC Belay"
+  VMsPrefix: ibm-1tb-75-usage-iscsi   # VMsPrefix
+  total_vms: 1     # total_vms
+  MigrationType: cold
+  method: nfc
+  PlanMigrationName: 1vm-ibm-1tb-cold-iscsi-nfc-tc14-5
+  TargetMigrationNS: 1vm-ibm-1tb-cold-iscsi-nfc-tc14-5
+  SourceMTVns: openshift-mtv
+  VDDKURL: ${NFC_IMAGE}
+  MaxLoopCycles: 1
+  provider:
+    url: https://${VCENTER_HOSTNAME}/sdk
+    name: vsphere-8.0.3-1
+
+- name: 1vm-ibm-1tb-cold-fc-nfc-tc14-6
+  testcase: 14.6
+  case: IBM-FC-C-01V-LRG-01
+  description: "IBM 1VM 1TB cold FC — NFC Belay"
+  VMsPrefix: ibm-1tb-75-usage-fc   # VMsPrefix
+  total_vms: 1     # total_vms
+  MigrationType: cold
+  method: nfc
+  PlanMigrationName: 1vm-ibm-1tb-cold-fc-nfc-tc14-6
+  TargetMigrationNS: 1vm-ibm-1tb-cold-fc-nfc-tc14-6
+  SourceMTVns: openshift-mtv
+  VDDKURL: ${NFC_IMAGE}
+  MaxLoopCycles: 1
+  provider:
+    url: https://${VCENTER_HOSTNAME}/sdk
+    name: vsphere-8.0.3-1
+
+- name: 1vm-ibm-1tb-366gb-usage-dynamic-fio-warm-iscsi-nfc-tc14-7
+  testcase: 14.7
+  case: IBM-ISC-W-01V-LRG-02
+  description: "IBM 1VM 1TB FIO warm ISCSI — NFC Belay"
+  VMsPrefix: ibm-fio-1tb-warm-iscsi  # VMsPrefix
+  total_vms: 1     # total_vms
+  MigrationType: warm
+  method: nfc
+  TotalPreCopies: 10
+  TestTimeoutInHours: 24
+  wait_for_final_snapshot_consolidation: 'false'
+  PlanMigrationName: 1vm-ibm-1tb-366gb-usage-dynamic-fio-warm-iscsi-nfc-tc14-7
+  TargetMigrationNS: 1vm-ibm-1tb-366gb-usage-dynamic-fio-warm-iscsi-nfc-tc14-7
+  SourceMTVns: openshift-mtv
+  VDDKURL: ${NFC_IMAGE}
+  MaxLoopCycles: 1
+  provider:
+    url: https://${VCENTER_HOSTNAME}/sdk
+    name: vsphere-8.0.3-1
+
+- name: 1vm-ibm-2disk-50gb-35usage-warm-iscsi-nfc-tc14-8
+  testcase: 14.8
+  case: IBM-ISC-W-01V-MDK-01
+  description: "IBM 1VM 2disk warm ISCSI — NFC Belay"
+  VMsPrefix: ibm-rhel79-50gb-20usage-2disks-iscsi-vm   # VMsPrefix
+  total_vms: 1     # total_vms
+  MigrationType: warm
+  method: nfc
+  PlanMigrationName: 1vm-ibm-2disk-50gb-35usage-warm-iscsi-nfc-tc14-8
+  TargetMigrationNS: 1vm-ibm-2disk-50gb-35usage-warm-iscsi-nfc-tc14-8
+  SourceMTVns: openshift-mtv
+  VDDKURL: ${NFC_IMAGE}
+  MaxLoopCycles: 1
+  provider:
+    url: https://${VCENTER_HOSTNAME}/sdk
+    name: vsphere-8.0.3-1
+
+- name: 10vm-ibm-1disk-50gb-35usage-cold-iscsi-nfc-tc14-9
+  testcase: 14.9
+  case: IBM-ISC-C-10V-STD-01
+  description: "IBM 10VMs cold ISCSI — NFC Belay"
+  VMsPrefix: ibm-rhel79-50gb-70usage-iscsi-vm   # VMsPrefix
+  total_vms: 10    # total_vms
+  MigrationType: cold
+  method: nfc
+  PlanMigrationName: 10vm-ibm-1disk-50gb-35usage-cold-iscsi-nfc-tc14-9
+  TargetMigrationNS: 10vm-ibm-1disk-50gb-35usage-cold-iscsi-nfc-tc14-9
+  SourceMTVns: openshift-mtv
+  VDDKURL: ${NFC_IMAGE}
+  MaxLoopCycles: 1
+  provider:
+    url: https://${VCENTER_HOSTNAME}/sdk
+    name: vsphere-8.0.3-1
+
+- name: 50vm-ibm-1disk-50gb-35usage-cold-fc-nfc-tc14-10
+  testcase: "14.10"
+  case: IBM-FC-C-50V-STD-01
+  description: "IBM 50VMs cold FC — NFC Belay"
+  VMsPrefix: ibm-rhel79-50gb-70usage-fc-vm   # VMsPrefix
+  total_vms: 50    # total_vms
+  MigrationType: cold
+  method: nfc
+  PlanMigrationName: 50vm-ibm-1disk-50gb-35usage-cold-fc-nfc-tc14-10
+  TargetMigrationNS: 50vm-ibm-1disk-50gb-35usage-cold-fc-nfc-tc14-10
+  SourceMTVns: openshift-mtv
+  VDDKURL: ${NFC_IMAGE}
+  MaxLoopCycles: 1
+  provider:
+    url: https://${VCENTER_HOSTNAME}/sdk
+    name: vsphere-8.0.3-1
+
+- name: 80vm-ibm-1disk-50gb-35usage-cold-iscsi-nfc-tc14-11
+  testcase: "14.11"
+  case: IBM-ISC-C-80V-STD-01
+  description: "IBM 80VMs cold ISCSI — NFC Belay"
+  VMsPrefix: ibm-rhel79-50gb-70usage-iscsi-vm   # VMsPrefix
+  total_vms: 80    # total_vms
+  MigrationType: cold
+  method: nfc
+  PlanMigrationName: 80vm-ibm-1disk-50gb-35usage-cold-iscsi-nfc-tc14-11
+  TargetMigrationNS: 80vm-ibm-1disk-50gb-35usage-cold-iscsi-nfc-tc14-11
+  SourceMTVns: openshift-mtv
+  VDDKURL: ${NFC_IMAGE}
+  MaxLoopCycles: 1
+  provider:
+    url: https://${VCENTER_HOSTNAME}/sdk
+    name: vsphere-8.0.3-1
+
+- name: 136vm-ibm-2disk-50gb-35usage-warm-iscsi-nfc-tc14-12
+  testcase: "14.12"
+  case: IBM-ISC-W-136V-MDK-01
+  description: "IBM 136VMs 2disks warm ISCSI — NFC Belay"
+  VMsPrefix: ibm-rhel79-50gb-20usage-2disks-iscsi-vm   # VMsPrefix
+  total_vms: 136     # total_vms
+  MigrationType: warm
+  method: nfc
+  MaxVMInflight: 100
+  PlanMigrationName: 136vm-ibm-2disk-50gb-35usage-warm-iscsi-nfc-tc14-12
+  TargetMigrationNS: 136vm-ibm-2disk-50gb-35usage-warm-iscsi-nfc-tc14-12
+  SourceMTVns: openshift-mtv
+  VDDKURL: ${NFC_IMAGE}
+  MaxLoopCycles: 1
+  provider:
+    url: https://${VCENTER_HOSTNAME}/sdk
+    name: vsphere-8.0.3-1
+
 # MTV 5.1 Toehold shortlist — IBM storage (method: toehold; TOEHOLD_IMAGE path TBD)
 - name: 1vm-ibm-1disk-50gb-35usage-cold-fc-toehold-tc15-0
   testcase: 15.0
