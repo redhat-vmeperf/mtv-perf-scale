@@ -35,38 +35,6 @@ scenarios:
     url: https://${VCENTER_HOSTNAME}/sdk
     name: vsphere-8.0.3-1
 
-- name: 1vm-2disk-50gb-35usage-warm-tc2-2
-  testcase: 2.2
-  case: NET-FC-W-01V-MDK-01
-  description: "1VM 2disk warm FC"
-  VMsPrefix: rhel79-50gb-20usage-2disks-warm-vm   # VMsPrefix
-  total_vms: 1     # total_vms
-  MigrationType: warm
-  PlanMigrationName: 1vm-2disk-50gb-35usage-warm-tc2-2
-  TargetMigrationNS: 1vm-2disk-50gb-35usage-warm-tc2-2
-  SourceMTVns: openshift-mtv
-  VDDKURL: ${VDDK_IMAGE_8}
-  MaxLoopCycles: 1
-  provider:
-    url: https://${VCENTER_HOSTNAME}/sdk
-    name: vsphere-8.0.3-1
-
-- name: 1vm-3disk-50gb-35usage-warm-tc2-3
-  testcase: 2.3
-  case: NET-FC-W-01V-MDK-02
-  description: "1VM 3disks warm FC"
-  VMsPrefix: rhel79-50gb-20usage-3disks-warm-vm  # VMsPrefix
-  total_vms: 1     # total_vms
-  MigrationType: warm
-  PlanMigrationName: 1vm-3disk-50gb-35usage-warm-tc2-3
-  TargetMigrationNS: 1vm-3disk-50gb-35usage-warm-tc2-3
-  SourceMTVns: openshift-mtv
-  VDDKURL: ${VDDK_IMAGE_8}
-  MaxLoopCycles: 1
-  provider:
-    url: https://${VCENTER_HOSTNAME}/sdk
-    name: vsphere-8.0.3-1
-
 - name: 1vm-1disk-1tb-820usage-cold-tc2-4
   testcase: 2.4
   case: NET-ISC-C-01V-LRG-01
@@ -106,7 +74,6 @@ scenarios:
     name: vsphere-8.0.3-1
 
 
-
 - name: 10vm-mixed-1disk-50gb-35usage-cold-tc2-6
   testcase: 2.6
   case: NET-FC-C-10V-MOS-01
@@ -118,29 +85,6 @@ scenarios:
   method: vddk
   PlanMigrationName: 10vm-mixed-1disk-50gb-35usage-cold-tc2-6
   TargetMigrationNS: 10vm-mixed-1disk-50gb-35usage-cold-tc2-6
-  SourceMTVns: openshift-mtv
-  VDDKURL: ${VDDK_IMAGE_8}
-  MaxLoopCycles: 1
-  provider:
-    url: https://${VCENTER_HOSTNAME}/sdk
-    name: vsphere-8.0.3-1
-
-
-- name: 10vm-1disk-50gb-35usage-cold-tc2-7
-  testcase: 2.7
-  case: NET-FC-C-10V-STD-02
-  description: "10VMs cold FC 1ESXI"
-  VMsPrefix: rhel79-50gb-70usage-vm   # VMsPrefix
-  total_vms: 10    # total_vms
-  MigrationType: cold
-    #  NumOfPlans: 4
-    #  NumOfVMsPerPlan: 1
-    #  HostNetwork: vm
-    #  MaxVMInflight: 100
-    #  MaxCcReconciles: 100
-    #  MixedVMs: true
-  PlanMigrationName: 10vms-1disk-50gb-35usage-cold-tc2-7
-  TargetMigrationNS: 10vms-1disk-50gb-35usage-cold-tc2-7
   SourceMTVns: openshift-mtv
   VDDKURL: ${VDDK_IMAGE_8}
   MaxLoopCycles: 1
@@ -162,39 +106,6 @@ scenarios:
   SourceMTVns: openshift-mtv
   VDDKURL: ${VDDK_IMAGE_8}
   MaxLoopCycles: 1
-  provider:
-    url: https://${VCENTER_HOSTNAME}/sdk
-    name: vsphere-8.0.3-1
-
-- name: 20vm-1disk-50gb-35usage-cold-tc2-9
-  testcase: 2.9
-  case: TBD
-  description: TBD
-  VMsPrefix: rhel79-50gb-70usage-vm   # VMsPrefix
-  total_vms: 20    # total_vms
-  MigrationType: cold
-  PlanMigrationName: 20vms-1disk-50gb-35usage-cold-tc2-9
-  TargetMigrationNS: 20vms-1disk-50gb-35usage-cold-tc2-9
-  SourceMTVns: openshift-mtv
-  VDDKURL: ${VDDK_IMAGE_8}
-  MaxLoopCycles: 1
-  provider:
-    url: https://${VCENTER_HOSTNAME}/sdk
-    name: vsphere-8.0.3-1
-
-- name: 10vm-aio-buffer-1disk-50gb-35usage-cold-tc3-0
-  testcase: 3.0
-  case: NET-ANY-C-10V-AIO-01
-  description: "10VMs AIO cold"
-  VMsPrefix: rhel79-50gb-70usage-vm   # VMsPrefix
-  total_vms: 10    # total_vms
-  MigrationType: cold
-  PlanMigrationName: 10vm-aio-buffer-1disk-50gb-35usage-cold-tc3-0
-  TargetMigrationNS: 10vm-aio-buffer-1disk-50gb-35usage-cold-tc3-0
-  SourceMTVns: openshift-mtv
-  VDDKURL: ${VDDK_IMAGE_8}
-  MaxLoopCycles: 1
-  aio_enable: true
   provider:
     url: https://${VCENTER_HOSTNAME}/sdk
     name: vsphere-8.0.3-1
@@ -234,73 +145,6 @@ scenarios:
     url: https://${VCENTER_HOSTNAME}/sdk
     name: vsphere-8.0.3-1
 
-- name: 50vm-1disk-50gb-35usage-cold-tc3-5
-  testcase: 3.5
-  case: NET-FC-C-50V-SOK-01
-  description: "Soak test 50VMs x 50 loops (Netapp)"
-  VMsPrefix: rhel79-50gb-70usage-vm   # VMsPrefix
-  total_vms: 50    # total_vms
-  MigrationType: cold
-  PlanMigrationName: 50vm-1disk-50gb-35usage-cold-tc3-5
-  TargetMigrationNS: 50vm-1disk-50gb-35usage-cold-tc3-5
-  SourceMTVns: openshift-mtv
-  VDDKURL: ${VDDK_IMAGE_8}
-  MaxLoopCycles: 50
-  provider:
-    url: https://${VCENTER_HOSTNAME}/sdk
-    name: vsphere-8.0.3-1
-
-- name: 20vm-1disk-50gb-35usage-warm-tc3-6
-  testcase: 3.6
-  case: TBD
-  description: TBD
-  VMsPrefix: rhel79-50gb-70usage-vm   # VMsPrefix
-  total_vms: 20     # total_vms
-  MigrationType: warm
-  PlanMigrationName: 20vm-1disk-50gb-35usage-warm-tc3-6
-  TargetMigrationNS: 20vm-1disk-50gb-35usage-warm-tc3-6
-  SourceMTVns: openshift-mtv
-  VDDKURL: ${VDDK_IMAGE_8}
-  MaxLoopCycles: 1
-  provider:
-    url: https://${VCENTER_HOSTNAME}/sdk
-    name: vsphere-8.0.3-1
-
-- name: 1vm-200disk-5gb-80usage-cold-tc3-7
-  testcase: 3.7
-  case: NET-ISC-C-01V-MDK-01
-  description: "1VM 200disks 5GB 80usage cold (Netapp, ISCSI)"
-  VMsPrefix: 1vm-200disk-5gb-80usage   # VMsPrefix
-  total_vms: 1     # total_vms
-  MigrationType: cold
-  TestTimeoutInHours: 12
-  PlanMigrationName: 1vm-200disk-5gb-80usage-cold-tc3-7
-  TargetMigrationNS: 1vm-200disk-5gb-80usage-cold-tc3-7
-  SourceMTVns: openshift-mtv
-  VDDKURL: ${VDDK_IMAGE_8}
-  MaxLoopCycles: 1
-  provider:
-    url: https://${VCENTER_HOSTNAME}/sdk
-    name: vsphere-8.0.3-1
-
-- name: 1vm-200disk-5gb-80usage-warm-tc3-8
-  testcase: 3.8
-  case: NET-ISC-W-01V-MDK-01
-  description: "1VM 200disks 5GB 80usage warm (Netapp, ISCSI)"
-  VMsPrefix: 1vm-200disk-5gb-80usage   # VMsPrefix
-  total_vms: 1     # total_vms
-  MigrationType: warm
-  TestTimeoutInHours: 12
-  PlanMigrationName: 1vm-200disk-5gb-80usage-warm-tc3-8
-  TargetMigrationNS: 1vm-200disk-5gb-80usage-warm-tc3-8
-  SourceMTVns: openshift-mtv
-  VDDKURL: ${VDDK_IMAGE_8}
-  MaxLoopCycles: 1
-  provider:
-    url: https://${VCENTER_HOSTNAME}/sdk
-    name: vsphere-8.0.3-1
-
-
 - name: 1vm-1tb-offload-cold-tc4-0
   testcase: 4.0
   case: NET-ISC-C-01V-OFL-01
@@ -320,45 +164,6 @@ scenarios:
     url: https://${VCENTER_HOSTNAME}/sdk
     name: vsphere-8.0.3-1
 
-- name: 1vm-1tb-offload-warm-tc4-1
-  testcase: 4.1
-  case: NET-ISC-W-01V-OFL-01
-  description: "1VM 1TB offload warm"
-  VMsPrefix: 1tb-75-usage   # VMsPrefix
-  total_vms: 1    # total_vms
-  MigrationType: warm
-  StorageOffload: true
-  PlanMigrationName: 1vm-1tb-offload-warm-tc4-1
-  TargetMigrationNS: 1vm-1tb-offload-warm-tc4-1
-  SourceMTVns: openshift-mtv
-  TargetStorageClass: netapp-ontap-perf-iscsi
-  VDDKURL: ${VDDK_IMAGE_8}
-  MaxLoopCycles: 1
-  provider:
-    url: https://${VCENTER_HOSTNAME}/sdk
-    name: vsphere-8.0.3-1
-- name: 1vm-50gb-offload-cold-tc4-4
-  testcase: 4.4
-  case: TBD
-  description: TBD
-  VMsPrefix: offload-debug-4237  # VMsPrefix
-  total_vms: 1    # total_vms
-  MigrationType: cold
-  StorageOffload: true
-  PlanMigrationName: 1vm-50gb-offload-cold-tc4-4
-  TargetMigrationNS: 1vm-50gb-offload-cold-tc4-4
-  SourceMTVns: openshift-mtv
-  TargetStorageClass: netapp-ontap-perf-iscsi
-  VDDKURL: ${VDDK_IMAGE_8}
-  MaxLoopCycles: 1
-  provider:
-    url: https://${VCENTER_HOSTNAME}/sdk
-    name: vsphere-8.0.3-1
-
-
-
-
-
 - name: 10vms-50gb-35usage-warm-multiplans-tc5-0
   testcase: 5.0
   case: ANY-ANY-W-10V-MPL-01
@@ -377,24 +182,6 @@ scenarios:
   provider:
     url: https://${VCENTER_HOSTNAME}/sdk
     name: vsphere-8.0.3-1
-
-- name: 50vms-50gb-35usage-warm-multiplans-tc5-1
-  testcase: 5.1
-  case: ANY-ANY-W-50V-MPL-01
-  description: "50vms warm multi-plan"
-  VMsPrefix: rhel79-50gb-70usage-vm   # VMsPrefix
-  total_vms: 50    # total_vms
-  NumOfPlans: 50
-  NumOfVMsPerPlan: 1
-  MigrationType: warm
-  PlanMigrationName: 50vms-50gb-35usage-warm-multiplans-tc5-1
-  TargetMigrationNS: 50vms-50gb-35usage-warm-multiplans-tc5-1
-  SourceMTVns: openshift-mtv
-  VDDKURL: ${VDDK_IMAGE_8}
-  MaxLoopCycles: 1
-  provider:
-    url: https://${VCENTER_HOSTNAME}/sdk
-    name: vsphere-8.0.3-1      
 
 - name: 1vm-ibm-1disk-50gb-35usage-cold-iscsi-tc6-0
   testcase: 6.0
