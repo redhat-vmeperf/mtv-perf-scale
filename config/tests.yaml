@@ -561,7 +561,8 @@ scenarios:
   testcase: 9.3
   case: IBM-ISC-C-50V-OFL-MDK-01
   description: "IBM 50VMs 2disk offload cold ISCSI"
-  VMsPrefix: ibm-rhel79-50gb-20usage-2disks-offload-iscsi-vm   # VMsPrefix
+  # Shared pool with TC 7.7 / 6.7 / 14.8 / 14.12 (uses first 50 of 136)
+  VMsPrefix: ibm-rhel79-50gb-20usage-2disks-iscsi-vm   # VMsPrefix
   total_vms: 50   # total_vms
   MigrationType: cold
   method: vddk
