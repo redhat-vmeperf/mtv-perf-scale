@@ -115,6 +115,7 @@ MaxRetriesCycles=60    # 10min timeout
 
 # Check if HostNetwork is not defined from tests.yaml if not then set it to Migration
 # Matches ESXi VMkernel port group "Migration" (172.15.32.x) — not vmk0/vmk1 device names
+# Change due to new configuration with cloud99 LTA
 : ${HostNetwork="Migration"}
 
 # Migration method from tests.yaml (vddk default; nfc uses VDDKURL=${NFC_IMAGE})
@@ -144,6 +145,12 @@ fi
 
 echo "Migration method: ${method}"
 echo "Provider vddkInitImage: ${VDDKURL}"
+echo "HostNetwork (ESXi VMkernel for Host CR): ${HostNetwork}"
+
+if [[ -z "${esx_os_user}" || -z "${esx_os_pw}" ]]; then
+  echo "ERROR: esx_os_user / esx_os_pw must be set (Bitwarden / run-with-secrets) to create Host secrets" >&2
+  exit 1
+fi
 
 ClusterLogin
 
@@ -176,8 +183,33 @@ HostsID=$(curl -H "Authorization: Bearer $TOKEN" https://$ForkliftInventoryHost/
 
 for HostID in $HostsID
 do
-  HostIP=$(curl -H "Authorization: Bearer $TOKEN" "https://$ForkliftInventoryHost/providers/vsphere/$ClusterID/hosts/$HostID" -k 2>/dev/null | jq -r --arg HostNetwork "$HostNetwork" '.networkAdapters[] | select(.name | test($HostNetwork; "i")) | .ipAddress')
-#  HostIP=$(curl -H "Authorization: Bearer $TOKEN" "https://$ForkliftInventoryHost/providers/vsphere/$ClusterID/hosts/$HostID" -k 2>/dev/null | jq '.networkAdapters[1].ipAddress' | tr -d '"')
+  # First matching adapter IP for HostNetwork (port group name, e.g. Migration — cloud99 LTA)
+  HostIP=$(curl -H "Authorization: Bearer $TOKEN" "https://$ForkliftInventoryHost/providers/vsphere/$ClusterID/hosts/$HostID" -k 2>/dev/null | jq -r --arg HostNetwork "$HostNetwork" '[.networkAdapters[]? | select(.name | test($HostNetwork; "i")) | .ipAddress] | first // empty')
+
+  if [[ -z "$HostIP" || "$HostIP" == "null" ]]; then
+    echo "ERROR: No IP for HostNetwork='${HostNetwork}' on ${HostID}. Check ESXi VMkernel port group name." >&2
+    curl -H "Authorization: Bearer $TOKEN" "https://$ForkliftInventoryHost/providers/vsphere/$ClusterID/hosts/$HostID" -k 2>/dev/null | jq -r '.networkAdapters[]? | "  adapter=\(.name) ip=\(.ipAddress)"' >&2
+    exit 1
+  fi
+  echo "Host ${HostID}: ipAddress=${HostIP} (HostNetwork=${HostNetwork})"
+
+cat > $TempFolder/$YMLsFolder/Create-$HostID-Secret.yaml << __EOF__
+apiVersion: v1
+kind: Secret
+metadata:
+  name: vsphere-${HostID}-secret
+  namespace: ${SourceMTVns}
+  labels:
+    createdForResource: ${HostID}
+    createdForResourceType: hosts
+type: Opaque
+data:
+  insecureSkipVerify: dHJ1ZQ==
+  ip: $(echo -n "$HostIP" | base64 -w0)
+  password: $(echo -n "${esx_os_pw}" | base64 -w0)
+  provider: $(echo -n "$provider_name" | base64 -w0)
+  user: $(echo -n "${esx_os_user}" | base64 -w0)
+__EOF__
 
 cat > $TempFolder/$YMLsFolder/Create-$HostID-Config.yaml << __EOF__
 apiVersion: forklift.konveyor.io/v1beta1
@@ -196,26 +228,9 @@ spec:
     namespace: ${SourceMTVns}
 __EOF__
 
-cat > $TempFolder/$YMLsFolder/Create-$HostID-Secret.yaml << __EOF__
-apiVersion: v1
-kind: Secret
-metadata:
-  name: vsphere-${HostID}-secret
-  namespace: ${SourceMTVns}
-  labels:
-    createdForResource: ${HostID}
-    createdForResourceType: hosts
-type: Opaque
-data:
-  insecureSkipVerify: dHJ1ZQ==
-  ip: $(echo -n $HostIP | base64)
-  password: $(echo -n "${esx_os_pw}" | base64)
-  provider: $(echo -n $provider_name | base64)
-  user: $(echo -n "${esx_os_user}" | base64)
-__EOF__
-
-oc apply -f $TempFolder/$YMLsFolder/Create-$HostID-Config.yaml
-oc apply -f $TempFolder/$YMLsFolder/Create-$HostID-Secret.yaml
+  # Secret first so Host does not reference a missing secret (UI error: secret cannot be found)
+  oc apply -f $TempFolder/$YMLsFolder/Create-$HostID-Secret.yaml
+  oc apply -f $TempFolder/$YMLsFolder/Create-$HostID-Config.yaml
 
 done
 
