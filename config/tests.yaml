@@ -964,7 +964,7 @@ scenarios:
   MigrationType: cold
     #  NumOfPlans: 4
     #  NumOfVMsPerPlan: 1
-    #  HostNetwork: vmk
+    #  HostNetwork: Migration
     #  MaxVMInflight: 100
     #  MaxCcReconciles: 100
     #  MixedVMs: true

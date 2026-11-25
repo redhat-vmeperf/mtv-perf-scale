@@ -113,8 +113,9 @@ YMLsFolder="ConfigYMLfiles"
 TotalRetriesCycles=1
 MaxRetriesCycles=60    # 10min timeout
 
-# Check if HostNetwork is not defined from tests.yaml if not then set it to "vm"
-: ${HostNetwork="vmk"}
+# Check if HostNetwork is not defined from tests.yaml if not then set it to Migration
+# Matches ESXi VMkernel port group "Migration" (172.15.32.x) — not vmk0/vmk1 device names
+: ${HostNetwork="Migration"}
 
 # Migration method from tests.yaml (vddk default; nfc uses VDDKURL=${NFC_IMAGE})
 : ${method:=vddk}
