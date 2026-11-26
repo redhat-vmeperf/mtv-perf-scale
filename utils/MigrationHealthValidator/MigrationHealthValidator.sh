@@ -1243,7 +1243,7 @@ validate_migration_status() {
     log_info "CNV Version:   ${CYAN}${cnv_version:-N/A}${NC}"
     log_info "OCP Version:   ${CYAN}${ocp_version:-N/A}${NC}"
     log_info "ODF Version:   ${CYAN}${odf_version:-N/A}${NC}"
-    log_info "VDDK Image:    ${CYAN}${vddk_version:-N/A}${NC}"
+    log_info "Transfer Image: ${CYAN}${vddk_version:-N/A}${NC}"
     log_info "Provider Name: ${CYAN}${provider_name:-N/A}${NC}"
     
     # Detect and display migration type with color
@@ -1347,7 +1347,7 @@ check_aio_optimization() {
     fi
     
     if [[ "$vddk_image" != "not set" ]]; then
-        echo -e "    VDDK Image: $vddk_image"
+        echo -e "    Transfer Image: $vddk_image"
     fi
     
     # Show info about buffer values
