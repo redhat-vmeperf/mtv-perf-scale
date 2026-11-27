@@ -28,7 +28,8 @@ spec:
   url: ${provider_url}
   settings:
     sdkEndpoint: vcenter
-    # VDDKURL from tests.yaml: ${VDDK_IMAGE_8} (method=vddk) or ${NFC_IMAGE} (method=nfc)
+    # VDDKURL from tests.yaml: VDDK_IMAGE_8 (method=vddk) or NFC_IMAGE (method=nfc)
+    # (do not expand image env vars in this comment — trailing newlines break YAML)
     vddkInitImage: ${VDDKURL}
   secret:
     name: ${ProviderSecretName}
@@ -132,6 +133,9 @@ case "$method" in
     exit 1
     ;;
 esac
+
+# Trim CR/LF/spaces from Bitwarden values (UI paste often adds a trailing newline)
+VDDKURL="$(printf '%s' "${VDDKURL}" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
 
 if [[ -z "${VDDKURL}" ]]; then
   echo "ERROR: VDDKURL is empty for method=$method" >&2
