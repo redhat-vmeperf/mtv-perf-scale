@@ -835,6 +835,12 @@ do
   POPULATE_LOGS_TMP="/tmp/populate_logs_$$"
   mkdir -p "$POPULATE_LOGS_TMP"
   export POPULATE_LOGS_TMP
+
+  # Create temp folder for deep-inspection pod logs (warm migrations)
+  # Deep-inspection runs in MTV NS during PreflightInspection and is gone before end
+  DEEP_INSPECTION_LOGS_TMP="/tmp/deep_inspection_logs_$$"
+  mkdir -p "$DEEP_INSPECTION_LOGS_TMP"
+  export DEEP_INSPECTION_LOGS_TMP
   
   for MigrationName in $(oc get plans -n$SourceMTVns | awk '{print $1}' | grep -E "$PlansToGrep" | sort -V)
   do
@@ -961,6 +967,22 @@ do
             oc logs $getpod -n$TargetNS >> "$POPULATE_LOGS_TMP/Populate_${getpod}.log" 2>&1
           done
         fi
+      done
+    fi
+
+    # Collect deep-inspection pod logs during warm (pod in MTV NS; GC'd after PreflightInspection)
+    if [ "$MigrationType" == "warm" ]; then
+      for MigrationName in $(oc get migrations -n$SourceMTVns | awk '{print $1}' | grep -E "$PlansToGrep" | sort -V)
+      do
+        for getpod in $(oc get pods -n$SourceMTVns --no-headers 2>/dev/null | awk -v p="$MigrationName" '$1 ~ p {print $1}')
+        do
+          # Only pods that have a deep-inspection container
+          if oc get pod "$getpod" -n$SourceMTVns -o jsonpath='{.spec.containers[*].name}' 2>/dev/null | grep -qw deep-inspection; then
+            echo "=== Log capture at $(date -Iseconds) ===" >> "$DEEP_INSPECTION_LOGS_TMP/DeepInspection_${getpod}.log"
+            oc logs "$getpod" -n$SourceMTVns -c deep-inspection >> "$DEEP_INSPECTION_LOGS_TMP/DeepInspection_${getpod}.log" 2>&1
+            oc describe pod "$getpod" -n$SourceMTVns > "$DEEP_INSPECTION_LOGS_TMP/DeepInspection_${getpod}.txt" 2>&1
+          fi
+        done
       done
     fi
 
