@@ -207,6 +207,14 @@ PY
   echo "Waiting for forklift-controller rollout after image switch..."
   oc rollout restart deployment/forklift-controller -n "$SourceMTVns" 2>/dev/null || true
   oc rollout status deployment/forklift-controller -n "$SourceMTVns" --timeout=180s || true
+
+  # Re-apply ConfigMap after rollout: old Belay controller pods can rewrite VDDK_IMAGE
+  # back to NFC during the restart window (seen on NFC→VDDK switch).
+  local cm_vddk="${VDDKURL}"
+  [[ "$method" == "nfc" ]] && cm_vddk="${NFC_CONTROLLER_VDDK_IMAGE:-$VDDKURL}"
+  echo "Re-sync forklift-controller-config VDDK_IMAGE after rollout -> ${cm_vddk}"
+  oc patch configmap forklift-controller-config -n "$SourceMTVns" --type=merge \
+    -p "{\"data\":{\"VDDK_IMAGE\":\"${cm_vddk}\"}}"
   echo "forklift-controller-config VDDK_IMAGE=$(oc get cm forklift-controller-config -n "$SourceMTVns" -o jsonpath='{.data.VDDK_IMAGE}')"
 }
 
