@@ -159,6 +159,10 @@ PY
       oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=json \
         -p='[{"op":"remove","path":"/spec/vddk_image"}]' 2>/dev/null \
         || echo "vddk_image not set on ForkliftController (ok)"
+      # Controller pods read VDDK_IMAGE from this ConfigMap (envFrom) — must clear NFC leftover
+      echo "Setting forklift-controller-config VDDK_IMAGE -> ${VDDKURL}"
+      oc patch configmap forklift-controller-config -n "$SourceMTVns" --type=merge \
+        -p "{\"data\":{\"VDDK_IMAGE\":\"${VDDKURL}\"}}"
       ;;
     nfc)
       # Belay NFC Forklift builds (override via NFC_* env if needed)
@@ -194,11 +198,16 @@ print(json.dumps({"spec": {
 PY
 )
       oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=merge -p "$patch_json"
+      echo "Setting forklift-controller-config VDDK_IMAGE -> ${NFC_CONTROLLER_VDDK_IMAGE}"
+      oc patch configmap forklift-controller-config -n "$SourceMTVns" --type=merge \
+        -p "{\"data\":{\"VDDK_IMAGE\":\"${NFC_CONTROLLER_VDDK_IMAGE}\"}}"
       ;;
   esac
 
   echo "Waiting for forklift-controller rollout after image switch..."
+  oc rollout restart deployment/forklift-controller -n "$SourceMTVns" 2>/dev/null || true
   oc rollout status deployment/forklift-controller -n "$SourceMTVns" --timeout=180s || true
+  echo "forklift-controller-config VDDK_IMAGE=$(oc get cm forklift-controller-config -n "$SourceMTVns" -o jsonpath='{.data.VDDK_IMAGE}')"
 }
 
 # Get Network, Datastore and ESXi Host of each VM using GOVC
