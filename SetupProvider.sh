@@ -87,6 +87,120 @@ __EOF__
 oc apply -f $TempFolder/$YMLsFolder/CreateProviderSecret.yaml
 }
 
+# Read RELATED image from forklift-operator deployment env (stock MTV build).
+_forklift_operator_image()
+{
+  local key="$1"
+  oc set env deployment/forklift-operator -n "$SourceMTVns" --list 2>/dev/null \
+    | awk -F= -v k="$key" '$1 == k { print substr($0, index($0, "=") + 1); exit }'
+}
+
+# Align ForkliftController images with transfer method.
+#   method=vddk (+ optional StorageOffload) → stock MTV images from operator
+#   method=nfc                              → Belay NFC controller/virt-v2v/deep-inspection images
+# Provider vddkInitImage is set separately from VDDKURL (VDDK_IMAGE_8 or NFC_IMAGE).
+ApplyTransferStackImages()
+{
+  local offload="${StorageOffload:-false}"
+  local mode="$method"
+  if [[ "$offload" == "true" ]]; then
+    mode="${method}+offload"
+  fi
+
+  echo "------------------------------------------------------------------------------------"
+  echo "Transfer stack: mode=${mode}"
+  echo "  provider vddkInitImage (transfer): ${VDDKURL}"
+  echo "  StorageOffload: ${offload}"
+  echo "------------------------------------------------------------------------------------"
+
+  if [[ "$offload" == "true" && "$method" == "nfc" ]]; then
+    echo "ERROR: StorageOffload=true is not supported with method=nfc (use method=vddk for offload)" >&2
+    exit 1
+  fi
+
+  local controller_img virt_v2v_img virt_v2v_xfs_img deep_img deep_xfs_img vddk_img
+  local patch_json
+
+  case "$method" in
+    vddk)
+      # Stock MTV images — used for plain VDDK and for VDDK+offload
+      controller_img="$(_forklift_operator_image CONTROLLER_IMAGE)"
+      virt_v2v_img="$(_forklift_operator_image VIRT_V2V_IMAGE)"
+      virt_v2v_xfs_img="$(_forklift_operator_image VIRT_V2V_IMAGE_XFS)"
+      deep_img="$(_forklift_operator_image DEEP_INSPECTION_IMAGE)"
+      deep_xfs_img="$(_forklift_operator_image DEEP_INSPECTION_IMAGE_XFS)"
+
+      if [[ -z "$controller_img" || -z "$virt_v2v_img" || -z "$virt_v2v_xfs_img" || -z "$deep_img" || -z "$deep_xfs_img" ]]; then
+        echo "ERROR: could not read stock MTV images from forklift-operator env (CONTROLLER_IMAGE/VIRT_V2V_*/DEEP_INSPECTION_*)" >&2
+        exit 1
+      fi
+
+      echo "Applying stock MTV ForkliftController images (clearing any NFC Belay leftovers)..."
+      echo "  controller:     $controller_img"
+      echo "  virt_v2v:       $virt_v2v_img"
+      echo "  virt_v2v_xfs:   $virt_v2v_xfs_img"
+      echo "  deep_inspection:$deep_img"
+      echo "  deep_xfs:       $deep_xfs_img"
+
+      patch_json=$(CONTROLLER_IMG="$controller_img" VIRT_V2V_IMG="$virt_v2v_img" VIRT_V2V_XFS_IMG="$virt_v2v_xfs_img" \
+        DEEP_IMG="$deep_img" DEEP_XFS_IMG="$deep_xfs_img" python3 - <<'PY'
+import json, os
+print(json.dumps({"spec": {
+  "controller_image_fqin": os.environ["CONTROLLER_IMG"],
+  "virt_v2v_image_fqin": os.environ["VIRT_V2V_IMG"],
+  "virt_v2v_image_xfs_fqin": os.environ["VIRT_V2V_XFS_IMG"],
+  "deep_inspection_image_fqin": os.environ["DEEP_IMG"],
+  "deep_inspection_image_xfs_fqin": os.environ["DEEP_XFS_IMG"],
+}}))
+PY
+)
+      oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=merge -p "$patch_json"
+      # Belay NFC left vddk_image=go-nfc; remove so provider vddkInitImage is the source of truth
+      oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=json \
+        -p='[{"op":"remove","path":"/spec/vddk_image"}]' 2>/dev/null \
+        || echo "vddk_image not set on ForkliftController (ok)"
+      ;;
+    nfc)
+      # Belay NFC Forklift builds (override via NFC_* env if needed)
+      : "${NFC_FORKLIFT_TAG:=nfc-0.1.1-1}"
+      : "${NFC_CONTROLLER_IMAGE:=quay.io/openshift-cnv/forklift-controller:${NFC_FORKLIFT_TAG}}"
+      : "${NFC_VIRT_V2V_IMAGE:=quay.io/openshift-cnv/forklift-virt-v2:${NFC_FORKLIFT_TAG}}"
+      : "${NFC_VIRT_V2V_IMAGE_XFS:=quay.io/openshift-cnv/forklift-virt-v2:${NFC_FORKLIFT_TAG}}"
+      : "${NFC_DEEP_INSPECTION_IMAGE:=quay.io/openshift-cnv/forklift-deep-inspection:${NFC_FORKLIFT_TAG}}"
+      : "${NFC_DEEP_INSPECTION_IMAGE_XFS:=quay.io/openshift-cnv/forklift-deep-inspection:${NFC_FORKLIFT_TAG}}"
+      # Controller-side default transfer image for Belay; provider still uses VDDKURL=${NFC_IMAGE}
+      : "${NFC_CONTROLLER_VDDK_IMAGE:=${VDDKURL}}"
+
+      echo "Applying Belay NFC ForkliftController images..."
+      echo "  controller:     $NFC_CONTROLLER_IMAGE"
+      echo "  virt_v2v:       $NFC_VIRT_V2V_IMAGE"
+      echo "  virt_v2v_xfs:   $NFC_VIRT_V2V_IMAGE_XFS"
+      echo "  deep_inspection:$NFC_DEEP_INSPECTION_IMAGE"
+      echo "  deep_xfs:       $NFC_DEEP_INSPECTION_IMAGE_XFS"
+      echo "  vddk_image:     $NFC_CONTROLLER_VDDK_IMAGE"
+
+      patch_json=$(CTRL="$NFC_CONTROLLER_IMAGE" V2V="$NFC_VIRT_V2V_IMAGE" V2VX="$NFC_VIRT_V2V_IMAGE_XFS" \
+        DEEP="$NFC_DEEP_INSPECTION_IMAGE" DEEPX="$NFC_DEEP_INSPECTION_IMAGE_XFS" VDDK="$NFC_CONTROLLER_VDDK_IMAGE" \
+        python3 - <<'PY'
+import json, os
+print(json.dumps({"spec": {
+  "controller_image_fqin": os.environ["CTRL"],
+  "virt_v2v_image_fqin": os.environ["V2V"],
+  "virt_v2v_image_xfs_fqin": os.environ["V2VX"],
+  "deep_inspection_image_fqin": os.environ["DEEP"],
+  "deep_inspection_image_xfs_fqin": os.environ["DEEPX"],
+  "vddk_image": os.environ["VDDK"],
+}}))
+PY
+)
+      oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=merge -p "$patch_json"
+      ;;
+  esac
+
+  echo "Waiting for forklift-controller rollout after image switch..."
+  oc rollout status deployment/forklift-controller -n "$SourceMTVns" --timeout=180s || true
+}
+
 # Get Network, Datastore and ESXi Host of each VM using GOVC
 # That data will enable accurate mapping of VMs to networks, datastores and ESXi hosts
 CreateNetworkDatastoreHostsLists()
@@ -147,9 +261,18 @@ if [[ -z "${VDDKURL}" ]]; then
   exit 1
 fi
 
+: ${StorageOffload:=false}
 echo "Migration method: ${method}"
+echo "StorageOffload: ${StorageOffload}"
 echo "Provider vddkInitImage: ${VDDKURL}"
 echo "HostNetwork (ESXi VMkernel for Host CR): ${HostNetwork}"
+if [[ "$method" == "vddk" && "$StorageOffload" == "true" ]]; then
+  echo "Mode: VDDK + storage offload (stock MTV controller/virt-v2v images)"
+elif [[ "$method" == "vddk" ]]; then
+  echo "Mode: VDDK transfer (stock MTV controller/virt-v2v images)"
+elif [[ "$method" == "nfc" ]]; then
+  echo "Mode: NFC Belay (NFC transfer image + Belay ForkliftController images)"
+fi
 
 if [[ -z "${esx_os_user}" || -z "${esx_os_pw}" ]]; then
   echo "ERROR: esx_os_user / esx_os_pw must be set (Bitwarden / run-with-secrets) to create Host secrets" >&2
@@ -157,6 +280,9 @@ if [[ -z "${esx_os_user}" || -z "${esx_os_pw}" ]]; then
 fi
 
 ClusterLogin
+
+# Switch ForkliftController images for method (vddk / vddk+offload / nfc) before provider work
+ApplyTransferStackImages
 
 # Create TempFolder for temporary files
 mkdir -p $TempFolder
