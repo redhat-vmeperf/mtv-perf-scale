@@ -346,7 +346,7 @@ The following **optional** parameters provide additional control over migration 
 | `NumOfVMsPerPlan` | integer | VMs per migration plan | `1` |
 | `MaxVMInflight` | integer | Maximum concurrent VM migrations | `100` |
 | `MaxCcReconciles` | integer | Maximum controller reconciles | `100` |
-| `HostNetwork` | string | ESXi network interface for data transfer | `vmk` |
+| `HostNetwork` | string | ESXi VMkernel port group for data transfer (Host CR ipAddress) | `Migration` |
 | `TotalPreCopies` | integer | Number of precopy iterations (warm only) | `10` |
 | `aio_enable` | boolean | Enable AIO (Async I/O) buffer | `true` |
 | `StorageOffload` | boolean | Enable storage-assisted offload | `true` |

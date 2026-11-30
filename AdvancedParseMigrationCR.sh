@@ -207,6 +207,15 @@ CollectLogs()
     rm -rf "$POPULATE_LOGS_TMP"
     echo "Cleaned up temp folder: $POPULATE_LOGS_TMP"
   fi
+
+  ### Copy deep-inspection pod logs collected during warm migration (from temp folder)
+  if [ -n "$DEEP_INSPECTION_LOGS_TMP" ] && [ -d "$DEEP_INSPECTION_LOGS_TMP" ]; then
+    cp "$DEEP_INSPECTION_LOGS_TMP"/DeepInspection_*.log "${LogsLocation}/" 2>/dev/null
+    cp "$DEEP_INSPECTION_LOGS_TMP"/DeepInspection_*.txt "${LogsLocation}/" 2>/dev/null
+    echo "Copied deep-inspection logs from $DEEP_INSPECTION_LOGS_TMP to ${LogsLocation}/"
+    rm -rf "$DEEP_INSPECTION_LOGS_TMP"
+    echo "Cleaned up temp folder: $DEEP_INSPECTION_LOGS_TMP"
+  fi
 }
 
 MigrationType()
