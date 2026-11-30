@@ -208,14 +208,68 @@ PY
   oc rollout restart deployment/forklift-controller -n "$SourceMTVns" 2>/dev/null || true
   oc rollout status deployment/forklift-controller -n "$SourceMTVns" --timeout=180s || true
 
-  # Re-apply ConfigMap after rollout: old Belay controller pods can rewrite VDDK_IMAGE
-  # back to NFC during the restart window (seen on NFC→VDDK switch).
+  # Desired ConfigMap / podenv VDDK_IMAGE for this method.
+  # NFC→VDDK: Belay leftovers (or a late reconcile) can rewrite CM back to go-nfc after
+  # the first patch; envFrom is fixed at pod start, so we must re-patch + re-roll until
+  # both CM and running controller podenv match before SetupProvider continues.
   local cm_vddk="${VDDKURL}"
   [[ "$method" == "nfc" ]] && cm_vddk="${NFC_CONTROLLER_VDDK_IMAGE:-$VDDKURL}"
-  echo "Re-sync forklift-controller-config VDDK_IMAGE after rollout -> ${cm_vddk}"
-  oc patch configmap forklift-controller-config -n "$SourceMTVns" --type=merge \
-    -p "{\"data\":{\"VDDK_IMAGE\":\"${cm_vddk}\"}}"
-  echo "forklift-controller-config VDDK_IMAGE=$(oc get cm forklift-controller-config -n "$SourceMTVns" -o jsonpath='{.data.VDDK_IMAGE}')"
+  EnsureControllerVddkImage "$cm_vddk" || exit 1
+}
+
+# Patch forklift-controller-config VDDK_IMAGE and verify every Running controller pod
+# has the same value via printenv. Re-roll as needed (max ~2 minutes).
+EnsureControllerVddkImage()
+{
+  local want="$1"
+  local max_attempts=12
+  local attempt cm_now pod podenv all_ok pod_count
+
+  for ((attempt=1; attempt<=max_attempts; attempt++)); do
+    echo "EnsureControllerVddkImage attempt ${attempt}/${max_attempts}: want=${want}"
+    oc patch configmap forklift-controller-config -n "$SourceMTVns" --type=merge \
+      -p "{\"data\":{\"VDDK_IMAGE\":\"${want}\"}}" >/dev/null
+    cm_now=$(oc get cm forklift-controller-config -n "$SourceMTVns" -o jsonpath='{.data.VDDK_IMAGE}' 2>/dev/null || true)
+    echo "  cm.VDDK_IMAGE=${cm_now}"
+
+    all_ok=1
+    pod_count=0
+    if [[ "$cm_now" != "$want" ]]; then
+      all_ok=0
+    fi
+
+    while read -r pod; do
+      [[ -z "$pod" ]] && continue
+      pod_count=$((pod_count + 1))
+      podenv=$(oc exec -n "$SourceMTVns" "$pod" -c main -- printenv VDDK_IMAGE 2>/dev/null || true)
+      echo "  pod/${pod} VDDK_IMAGE=${podenv}"
+      if [[ "$podenv" != "$want" ]]; then
+        all_ok=0
+      fi
+    done < <(oc get pods -n "$SourceMTVns" --no-headers 2>/dev/null \
+      | awk '/^forklift-controller-/ && /Running/ {print $1}')
+
+    if [[ "$pod_count" -lt 1 ]]; then
+      echo "  no Running forklift-controller pods yet"
+      all_ok=0
+    fi
+
+    if [[ "$all_ok" -eq 1 ]]; then
+      echo "EnsureControllerVddkImage: CM + controller podenv match (${want})"
+      return 0
+    fi
+
+    echo "  mismatch — re-patch CM and restart forklift-controller"
+    oc patch configmap forklift-controller-config -n "$SourceMTVns" --type=merge \
+      -p "{\"data\":{\"VDDK_IMAGE\":\"${want}\"}}" >/dev/null
+    oc rollout restart deployment/forklift-controller -n "$SourceMTVns" 2>/dev/null || true
+    oc rollout status deployment/forklift-controller -n "$SourceMTVns" --timeout=180s || true
+    sleep 5
+  done
+
+  echo "ERROR: forklift-controller-config / podenv VDDK_IMAGE did not settle on ${want}" >&2
+  echo "  cm=$(oc get cm forklift-controller-config -n "$SourceMTVns" -o jsonpath='{.data.VDDK_IMAGE}' 2>/dev/null)" >&2
+  return 1
 }
 
 # Get Network, Datastore and ESXi Host of each VM using GOVC
