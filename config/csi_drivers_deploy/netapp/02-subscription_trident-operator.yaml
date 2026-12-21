@@ -1,0 +1,14 @@
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  labels:
+    operators.coreos.com/trident-operator.trident: ''
+  name: trident-operator
+  namespace: trident
+spec:
+  channel: stable
+  installPlanApproval: Automatic
+  name: trident-operator
+  source: certified-operators
+  sourceNamespace: openshift-marketplace
+  startingCSV: trident-operator.v26.10.2

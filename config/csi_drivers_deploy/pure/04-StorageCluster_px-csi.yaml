@@ -1,0 +1,38 @@
+# Portworx PX-CSI (Pure FlashArray CSI) — edit network ifaces before apply.
+# Docs: Everpure / Portworx PX-CSI OpenShift + FlashArray iSCSI.
+# After operator CSV Succeeded + px-pure-secret exists:
+#   oc apply -f 04-StorageCluster_px-csi.yaml
+kind: StorageCluster
+apiVersion: core.libopenstorage.org/v1
+metadata:
+  name: px-cluster-pure-iscsi
+  namespace: portworx
+  annotations:
+    portworx.io/is-openshift: "true"
+    portworx.io/misc-args: "--oem px-csi"
+spec:
+  # Prefer image tag from Portworx Central / PX-CSI release notes for your OCP.
+  image: portworx/px-pure-csi-driver:25.8.0
+  imagePullPolicy: Always
+  network:
+    # Set dataInterface to the worker NIC used for Pure iSCSI (lab-specific).
+    dataInterface: REPLACE_WITH_PURE_DATA_INTERFACE
+    mgmtInterface: br-ex
+  secretsProvider: k8s
+  startPort: 17001
+  stork:
+    enabled: false
+  csi:
+    enabled: true
+  monitoring:
+    telemetry:
+      enabled: false
+    prometheus:
+      enabled: false
+  env:
+  - name: PURE_FLASHARRAY_SAN_TYPE
+    value: "ISCSI"
+  # PURE_ISCSI_ALLOWED_IFACES omitted by default: requires iscsiadm named ifaces
+  # (workers often only have "default"). Add later for multipath after iface MachineConfig:
+  # - name: PURE_ISCSI_ALLOWED_IFACES
+  #   value: "REPLACE_WITH_IFACE_A,REPLACE_WITH_IFACE_B"

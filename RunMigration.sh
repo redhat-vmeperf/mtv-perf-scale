@@ -272,6 +272,53 @@ data:
 __EOF__
 }
 
+# Create Pure FlashArray Secret for Storage Offload (Portworx PX-CSI).
+# Requires BWS: STORAGE_PURE_MGMT_IP + STORAGE_PURE_API_TOKEN
+# Optional: STORAGE_PURE_USER / STORAGE_PURE_PW (emitted when both set)
+# Optional: PXD_STORAGE_CLASS (default pure-perf-iscsi) — must match TargetStorageClass
+CreatePureSecretForStorageOffload()
+{
+  local action="$1"
+  local pxd_sc="${PXD_STORAGE_CLASS:-pure-perf-iscsi}"
+  local pure_prefix="${PURE_CLUSTER_PREFIX:-}"
+  local extra_user_pw=""
+
+  if [ "$action" = "apply" ]; then
+    : "${STORAGE_PURE_MGMT_IP:?STORAGE_PURE_MGMT_IP required for Pure offload}"
+    : "${STORAGE_PURE_API_TOKEN:?STORAGE_PURE_API_TOKEN required for Pure offload}"
+    if [ -z "${pure_prefix}" ]; then
+      local _uid8
+      _uid8="$(oc get storagecluster -n portworx -o jsonpath='{.items[0].status.clusterUid}' 2>/dev/null | head -c 8 || true)"
+      if [ -z "${_uid8}" ]; then
+        echo "ERROR: PURE_CLUSTER_PREFIX required (or StorageCluster with status.clusterUid in ns portworx)" >&2
+        exit 1
+      fi
+      pure_prefix="px_${_uid8}"
+    fi
+    if [ -n "${STORAGE_PURE_USER:-}" ] && [ -n "${STORAGE_PURE_PW:-}" ]; then
+      extra_user_pw="
+  STORAGE_USERNAME: $(echo -n "${STORAGE_PURE_USER}" | base64 -w0)
+  STORAGE_PASSWORD: $(echo -n "${STORAGE_PURE_PW}" | base64 -w0)"
+    fi
+  fi
+
+oc $action -f - << __EOF__
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: pure
+  namespace: ${SourceMTVns}
+type: Opaque
+data:
+  STORAGE_HOSTNAME: $(echo -n "${STORAGE_PURE_MGMT_IP}" | base64 -w0)
+  STORAGE_TOKEN: $(echo -n "${STORAGE_PURE_API_TOKEN}" | base64 -w0)
+  STORAGE_SKIP_SSL_VERIFICATION: dHJ1ZQ==
+  PXD_STORAGE_CLASS: $(echo -n "${pxd_sc}" | base64 -w0)
+  PURE_CLUSTER_PREFIX: $(echo -n "${pure_prefix}" | base64 -w0)${extra_user_pw}
+__EOF__
+}
+
 CheckPlanStatus()
 {
   echo $(oc get plan $PlanMigrationName -n$SourceMTVns -o jsonpath="{.status.conditions[$1].type}")
@@ -611,11 +658,17 @@ if [ "$StorageOffload" == "true" ] ; then
     SetMaxPopulatorInflight
   fi
 
-  # Detect storage vendor from TargetStorageClass (only when offloading)
+  # Detect storage vendor from TargetStorageClass (only when offloading).
+  # Pure SC name is overridable via PXD_STORAGE_CLASS (default pure-perf-iscsi).
+  _pure_sc="${PXD_STORAGE_CLASS:-pure-perf-iscsi}"
   if [ "$TargetStorageClass" == "ibm-perf-iscsi" ]; then
       STORAGE_VENDOR="flashsystem"
       SECRET_NAME="ibm-backend-secret"
       CreateIBMSecretForStorageOffload apply
+  elif [ "$TargetStorageClass" == "$_pure_sc" ]; then
+      STORAGE_VENDOR="pureFlashArray"
+      SECRET_NAME="pure"
+      CreatePureSecretForStorageOffload apply
   else
       # Default to NetApp/ontap
       STORAGE_VENDOR="ontap"
@@ -629,6 +682,7 @@ else
   RemoveMaxPopulatorInflight
   CreateMTVSecretForStorageOffload delete
   CreateIBMSecretForStorageOffload delete
+  CreatePureSecretForStorageOffload delete
 fi
 
 #### Setting Max Concurrent Reconciles ####

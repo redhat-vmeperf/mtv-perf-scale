@@ -1,0 +1,9 @@
+# Trident supports ONLY AllNamespaces install mode.
+# Do NOT install into openshift-operators (global-operators) — that copies the CSV into every ns.
+# Empty spec = AllNamespaces watch, CSV stays in trident ns only.
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: trident-operators
+  namespace: trident
+spec: {}

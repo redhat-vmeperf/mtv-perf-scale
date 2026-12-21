@@ -1,0 +1,14 @@
+apiVersion: trident.netapp.io/v1
+kind: TridentOrchestrator
+metadata:
+  name: trident
+spec:
+  IPv6: false
+  debug: true
+  enableNodePrep: false
+  imagePullSecrets: []
+  imageRegistry: ''
+  k8sTimeout: 30
+  kubeletDir: /var/lib/kubelet
+  namespace: trident
+  silenceAutosupport: false

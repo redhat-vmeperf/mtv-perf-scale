@@ -118,11 +118,27 @@ _forklift_operator_image()
     | awk -F= -v k="$key" '$1 == k { print substr($0, index($0, "=") + 1); exit }'
 }
 
+# Remove ForkliftController image fields one path at a time.
+# A single JSON Patch with multiple "remove" ops is atomic: if any path is already
+# unset (common after stock NFC left only vddk_image), the whole patch fails and
+# leftovers like go-nfc stick — breaking NFC→VDDK switches.
+_forklift_clear_image_fields()
+{
+  local path
+  for path in "$@"; do
+    oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=json \
+      -p="[{\"op\":\"remove\",\"path\":\"${path}\"}]" 2>/dev/null || true
+  done
+}
+
 # Align ForkliftController images with transfer method.
-#   method=vddk (+ optional StorageOffload) → stock MTV images from operator
-#   method=nfc                              → Belay NFC controller/virt-v2v/deep-inspection images
-#   method=toehold                          → stock MTV images + feature_copy_appliance; no VDDK image
+#   method=vddk (+ optional StorageOffload) → clear overlays; stock from operator CSV (optional STOCK_*)
+#   method=nfc                              → clear overlays; stock from operator + vddk_image=go-nfc
+#   method=toehold                          → clear overlays; stock from operator + feature_copy_appliance
 # Provider vddkInitImage is set separately from VDDKURL (VDDK_IMAGE_8 or NFC_IMAGE; empty for toehold).
+# Do NOT pin Belay quay nfc-0.1.1-1 overlays on modern MTV (5-0-0-22+ / 5-0-1-x): that hides
+# CSV fixes (e.g. warm NFC snapshot id). Opt-in legacy: NFC_USE_BELAY_IMAGES=1.
+# Do NOT re-pin controller/virt-v2v/deep from RELATED env after clearing — that drifts on CSV upgrade.
 ApplyTransferStackImages()
 {
   local offload="${StorageOffload:-false}"
@@ -151,76 +167,68 @@ ApplyTransferStackImages()
 
   case "$method" in
     vddk|toehold)
-      # VDDK / VDDK+offload / Toehold: leave Belay NFC stack and restore stock MTV images.
-      # Valid VDDK cycles need a pullable virt-v2v-rhel10 that supports --no-fstrim (controller
-      # passes that flag). Do not substitute rhel9 — that fails guest conversion.
-      #
-      # 1) Drop NFC Belay overrides (and any prior pins) so we start from a clean CR.
-      # 2) Re-apply stock images from forklift-operator RELATED env (same as a fresh VDDK install).
+      # VDDK / VDDK+offload / Toehold: drop Belay/NFC pins and leave stock MTV images to the
+      # operator CSV (no re-pin from RELATED env — that drifts on upgrade).
+      # Optional STOCK_* env (or the known-unpullable digest workaround below) may pin explicitly.
+      # Valid VDDK cycles need a pullable virt-v2v-rhel10 that supports --no-fstrim.
       echo "Clearing ForkliftController image overrides (remove NFC Belay leftovers)..."
-      oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=json -p='[
-        {"op":"remove","path":"/spec/controller_image_fqin"},
-        {"op":"remove","path":"/spec/virt_v2v_image_fqin"},
-        {"op":"remove","path":"/spec/virt_v2v_image_xfs_fqin"},
-        {"op":"remove","path":"/spec/deep_inspection_image_fqin"},
-        {"op":"remove","path":"/spec/deep_inspection_image_xfs_fqin"},
-        {"op":"remove","path":"/spec/vddk_image"}
-      ]' 2>/dev/null || echo "  (some image fields already unset — ok)"
+      _forklift_clear_image_fields \
+        /spec/controller_image_fqin \
+        /spec/virt_v2v_image_fqin \
+        /spec/virt_v2v_image_xfs_fqin \
+        /spec/deep_inspection_image_fqin \
+        /spec/deep_inspection_image_xfs_fqin \
+        /spec/vddk_image
 
-      controller_img="$(_forklift_operator_image CONTROLLER_IMAGE)"
-      virt_v2v_img="$(_forklift_operator_image VIRT_V2V_IMAGE)"
-      virt_v2v_xfs_img="$(_forklift_operator_image VIRT_V2V_IMAGE_XFS)"
-      deep_img="$(_forklift_operator_image DEEP_INSPECTION_IMAGE)"
-      deep_xfs_img="$(_forklift_operator_image DEEP_INSPECTION_IMAGE_XFS)"
+      controller_img="${STOCK_CONTROLLER_IMAGE:-}"
+      virt_v2v_img="${STOCK_VIRT_V2V_IMAGE:-}"
+      virt_v2v_xfs_img="${STOCK_VIRT_V2V_IMAGE_XFS:-}"
+      deep_img="${STOCK_DEEP_INSPECTION_IMAGE:-}"
+      deep_xfs_img="${STOCK_DEEP_INSPECTION_IMAGE_XFS:-}"
 
-      if [[ -z "$controller_img" || -z "$virt_v2v_img" || -z "$virt_v2v_xfs_img" || -z "$deep_img" || -z "$deep_xfs_img" ]]; then
-        echo "ERROR: could not read stock MTV images from forklift-operator env (CONTROLLER_IMAGE/VIRT_V2V_*/DEEP_INSPECTION_*)" >&2
-        exit 1
+      # Known-unpullable RELATED digest: pin the last known-good mtv-candidate set when STOCK_* unset.
+      if [[ -z "$virt_v2v_img" ]]; then
+        _op_virt_v2v="$(_forklift_operator_image VIRT_V2V_IMAGE)"
+        if [[ "$_op_virt_v2v" == *sha256:6083469c8af13cbeacb4dec3a34535ad6bd4d82b89c04f04dcb264974c06bb61* ]]; then
+          echo "WARN: forklift-operator VIRT_V2V_IMAGE is unpullable on this cluster:"
+          echo "  $_op_virt_v2v"
+          echo "Pinning known-good mtv-candidate images (rhel10 + --no-fstrim). Override with STOCK_*."
+          controller_img="${STOCK_CONTROLLER_IMAGE:-registry.redhat.io/mtv-candidate/mtv-controller-rhel9@sha256:a7d03876c3cda77dd7ada5278d3e59224c57eb0f68b7f470848965c0f4174118}"
+          virt_v2v_img="${STOCK_VIRT_V2V_IMAGE:-registry.redhat.io/mtv-candidate/mtv-virt-v2v-rhel10@sha256:5ee87b3a958268a30578ff50ef763cf18aa6d48c00bc892dab4c85972ff29cb7}"
+          virt_v2v_xfs_img="${STOCK_VIRT_V2V_IMAGE_XFS:-registry.redhat.io/mtv-candidate/mtv-virt-v2v-rhel9@sha256:cabd2b27bb86ff9dcc70b8b97ac4ace1b10d3dc5c40dff6d54fb98ca6d7d8233}"
+          deep_img="${STOCK_DEEP_INSPECTION_IMAGE:-registry.redhat.io/mtv-candidate/mtv-deep-inspection-rhel10@sha256:616707c96bde12ae9642437c4d64611ef8b3436674038b7394377b3dced503cf}"
+          deep_xfs_img="${STOCK_DEEP_INSPECTION_IMAGE_XFS:-registry.redhat.io/mtv-candidate/mtv-deep-inspection-rhel9@sha256:9421f7cb5a508cdb800144126486460d5dc8b9bca2e0850593458e5363ec4574}"
+        fi
       fi
 
-      # iib-5-0-1-2 ships mtv-virt-v2v-rhel10@sha256:6083469c… which is not pullable here
-      # (manifest unknown / btrfs-tenant unauthorized). Valid VDDK runs on this lab used the
-      # mtv-candidate rhel10 image (supports --no-fstrim). Optional STOCK_* env overrides
-      # let us pin that known-good stock set without inventing a rhel9 substitute.
-      if [[ -n "${STOCK_CONTROLLER_IMAGE:-}" ]]; then controller_img="$STOCK_CONTROLLER_IMAGE"; fi
-      if [[ -n "${STOCK_VIRT_V2V_IMAGE:-}" ]]; then virt_v2v_img="$STOCK_VIRT_V2V_IMAGE"; fi
-      if [[ -n "${STOCK_VIRT_V2V_IMAGE_XFS:-}" ]]; then virt_v2v_xfs_img="$STOCK_VIRT_V2V_IMAGE_XFS"; fi
-      if [[ -n "${STOCK_DEEP_INSPECTION_IMAGE:-}" ]]; then deep_img="$STOCK_DEEP_INSPECTION_IMAGE"; fi
-      if [[ -n "${STOCK_DEEP_INSPECTION_IMAGE_XFS:-}" ]]; then deep_xfs_img="$STOCK_DEEP_INSPECTION_IMAGE_XFS"; fi
-
-      # iib-5-0-1-2 RELATED virt-v2v-rhel10@6083469c is unpublished here. Restore the same
-      # mtv-candidate stock set used by last valid VDDK cycles on this lab (rhel10 + --no-fstrim).
-      if [[ "$virt_v2v_img" == *sha256:6083469c8af13cbeacb4dec3a34535ad6bd4d82b89c04f04dcb264974c06bb61* && -z "${STOCK_VIRT_V2V_IMAGE:-}" ]]; then
-        echo "WARN: forklift-operator VIRT_V2V_IMAGE is unpullable on this cluster:"
-        echo "  $virt_v2v_img"
-        echo "Restoring stock images from last valid VDDK run (mtv-candidate rhel10, supports --no-fstrim)."
-        controller_img="${STOCK_CONTROLLER_IMAGE:-registry.redhat.io/mtv-candidate/mtv-controller-rhel9@sha256:a7d03876c3cda77dd7ada5278d3e59224c57eb0f68b7f470848965c0f4174118}"
-        virt_v2v_img="${STOCK_VIRT_V2V_IMAGE:-registry.redhat.io/mtv-candidate/mtv-virt-v2v-rhel10@sha256:5ee87b3a958268a30578ff50ef763cf18aa6d48c00bc892dab4c85972ff29cb7}"
-        virt_v2v_xfs_img="${STOCK_VIRT_V2V_IMAGE_XFS:-registry.redhat.io/mtv-candidate/mtv-virt-v2v-rhel9@sha256:cabd2b27bb86ff9dcc70b8b97ac4ace1b10d3dc5c40dff6d54fb98ca6d7d8233}"
-        deep_img="${STOCK_DEEP_INSPECTION_IMAGE:-registry.redhat.io/mtv-candidate/mtv-deep-inspection-rhel10@sha256:616707c96bde12ae9642437c4d64611ef8b3436674038b7394377b3dced503cf}"
-        deep_xfs_img="${STOCK_DEEP_INSPECTION_IMAGE_XFS:-registry.redhat.io/mtv-candidate/mtv-deep-inspection-rhel9@sha256:9421f7cb5a508cdb800144126486460d5dc8b9bca2e0850593458e5363ec4574}"
-      fi
-
-      echo "Applying stock MTV ForkliftController images..."
-      echo "  controller:     $controller_img"
-      echo "  virt_v2v:       $virt_v2v_img"
-      echo "  virt_v2v_xfs:   $virt_v2v_xfs_img"
-      echo "  deep_inspection:$deep_img"
-      echo "  deep_xfs:       $deep_xfs_img"
-
-      patch_json=$(CONTROLLER_IMG="$controller_img" VIRT_V2V_IMG="$virt_v2v_img" VIRT_V2V_XFS_IMG="$virt_v2v_xfs_img" \
-        DEEP_IMG="$deep_img" DEEP_XFS_IMG="$deep_xfs_img" python3 - <<'PY'
+      if [[ -n "$controller_img$virt_v2v_img$virt_v2v_xfs_img$deep_img$deep_xfs_img" ]]; then
+        echo "Applying explicit ForkliftController image pins..."
+        echo "  controller:     ${controller_img:-<unset>}"
+        echo "  virt_v2v:       ${virt_v2v_img:-<unset>}"
+        echo "  virt_v2v_xfs:   ${virt_v2v_xfs_img:-<unset>}"
+        echo "  deep_inspection:${deep_img:-<unset>}"
+        echo "  deep_xfs:       ${deep_xfs_img:-<unset>}"
+        patch_json=$(CONTROLLER_IMG="$controller_img" VIRT_V2V_IMG="$virt_v2v_img" VIRT_V2V_XFS_IMG="$virt_v2v_xfs_img" \
+          DEEP_IMG="$deep_img" DEEP_XFS_IMG="$deep_xfs_img" python3 - <<'PY'
 import json, os
-print(json.dumps({"spec": {
-  "controller_image_fqin": os.environ["CONTROLLER_IMG"],
-  "virt_v2v_image_fqin": os.environ["VIRT_V2V_IMG"],
-  "virt_v2v_image_xfs_fqin": os.environ["VIRT_V2V_XFS_IMG"],
-  "deep_inspection_image_fqin": os.environ["DEEP_IMG"],
-  "deep_inspection_image_xfs_fqin": os.environ["DEEP_XFS_IMG"],
-}}))
+spec = {}
+for env_key, field in (
+    ("CONTROLLER_IMG", "controller_image_fqin"),
+    ("VIRT_V2V_IMG", "virt_v2v_image_fqin"),
+    ("VIRT_V2V_XFS_IMG", "virt_v2v_image_xfs_fqin"),
+    ("DEEP_IMG", "deep_inspection_image_fqin"),
+    ("DEEP_XFS_IMG", "deep_inspection_image_xfs_fqin"),
+):
+    val = os.environ.get(env_key) or ""
+    if val:
+        spec[field] = val
+print(json.dumps({"spec": spec}))
 PY
 )
-      oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=merge -p "$patch_json"
+        oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=merge -p "$patch_json"
+      else
+        echo "Leaving controller/virt-v2v/deep images unset (stock MTV from operator CSV)."
+      fi
 
       if [[ "$method" == "toehold" ]]; then
         echo "Enabling ForkliftController feature_copy_appliance (Toehold)..."
@@ -233,34 +241,45 @@ PY
         echo "Disabling ForkliftController feature_copy_appliance (VDDK path)..."
         oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=merge \
           -p '{"spec":{"feature_copy_appliance":"false"}}' 2>/dev/null || true
-        # Controller pods read VDDK_IMAGE from this ConfigMap (envFrom) — must clear NFC leftover
+        # Must set CR.spec.vddk_image to VDDKURL (not only clear it): after NFC the operator
+        # keeps an explicit deploy env VDDK_IMAGE=go-nfc; remove alone leaves that sticky.
+        # CM alone is not enough — explicit container env overrides envFrom.
+        echo "Setting ForkliftController vddk_image (VDDK transfer) -> ${VDDKURL}"
+        patch_json=$(VDDK="$VDDKURL" python3 - <<'PY'
+import json, os
+print(json.dumps({"spec": {"vddk_image": os.environ["VDDK"]}}))
+PY
+)
+        oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=merge -p "$patch_json"
         echo "Setting forklift-controller-config VDDK_IMAGE -> ${VDDKURL}"
         oc patch configmap forklift-controller-config -n "$SourceMTVns" --type=merge \
           -p "{\"data\":{\"VDDK_IMAGE\":\"${VDDKURL}\"}}"
       fi
       ;;
     nfc)
-      # Belay NFC Forklift builds (override via NFC_* env if needed)
-      : "${NFC_FORKLIFT_TAG:=nfc-0.1.1-1}"
-      : "${NFC_CONTROLLER_IMAGE:=quay.io/openshift-cnv/forklift-controller:${NFC_FORKLIFT_TAG}}"
-      : "${NFC_VIRT_V2V_IMAGE:=quay.io/openshift-cnv/forklift-virt-v2:${NFC_FORKLIFT_TAG}}"
-      : "${NFC_VIRT_V2V_IMAGE_XFS:=quay.io/openshift-cnv/forklift-virt-v2:${NFC_FORKLIFT_TAG}}"
-      : "${NFC_DEEP_INSPECTION_IMAGE:=quay.io/openshift-cnv/forklift-deep-inspection:${NFC_FORKLIFT_TAG}}"
-      : "${NFC_DEEP_INSPECTION_IMAGE_XFS:=quay.io/openshift-cnv/forklift-deep-inspection:${NFC_FORKLIFT_TAG}}"
-      # Controller-side default transfer image for Belay; provider still uses VDDKURL=${NFC_IMAGE}
+      # Transfer image for NFC (provider + controller CM). Provider still uses VDDKURL=${NFC_IMAGE}.
       : "${NFC_CONTROLLER_VDDK_IMAGE:=${VDDKURL}}"
 
-      echo "Applying Belay NFC ForkliftController images..."
-      echo "  controller:     $NFC_CONTROLLER_IMAGE"
-      echo "  virt_v2v:       $NFC_VIRT_V2V_IMAGE"
-      echo "  virt_v2v_xfs:   $NFC_VIRT_V2V_IMAGE_XFS"
-      echo "  deep_inspection:$NFC_DEEP_INSPECTION_IMAGE"
-      echo "  deep_xfs:       $NFC_DEEP_INSPECTION_IMAGE_XFS"
-      echo "  vddk_image:     $NFC_CONTROLLER_VDDK_IMAGE"
+      if [[ "${NFC_USE_BELAY_IMAGES:-0}" == "1" ]]; then
+        # Legacy Belay overlays (pre stock-MTV NFC). Hides CSV fixes — opt-in only.
+        : "${NFC_FORKLIFT_TAG:=nfc-0.1.1-1}"
+        : "${NFC_CONTROLLER_IMAGE:=quay.io/openshift-cnv/forklift-controller:${NFC_FORKLIFT_TAG}}"
+        : "${NFC_VIRT_V2V_IMAGE:=quay.io/openshift-cnv/forklift-virt-v2:${NFC_FORKLIFT_TAG}}"
+        : "${NFC_VIRT_V2V_IMAGE_XFS:=quay.io/openshift-cnv/forklift-virt-v2:${NFC_FORKLIFT_TAG}}"
+        : "${NFC_DEEP_INSPECTION_IMAGE:=quay.io/openshift-cnv/forklift-deep-inspection:${NFC_FORKLIFT_TAG}}"
+        : "${NFC_DEEP_INSPECTION_IMAGE_XFS:=quay.io/openshift-cnv/forklift-deep-inspection:${NFC_FORKLIFT_TAG}}"
 
-      patch_json=$(CTRL="$NFC_CONTROLLER_IMAGE" V2V="$NFC_VIRT_V2V_IMAGE" V2VX="$NFC_VIRT_V2V_IMAGE_XFS" \
-        DEEP="$NFC_DEEP_INSPECTION_IMAGE" DEEPX="$NFC_DEEP_INSPECTION_IMAGE_XFS" VDDK="$NFC_CONTROLLER_VDDK_IMAGE" \
-        python3 - <<'PY'
+        echo "Applying Belay NFC ForkliftController images (NFC_USE_BELAY_IMAGES=1)..."
+        echo "  controller:     $NFC_CONTROLLER_IMAGE"
+        echo "  virt_v2v:       $NFC_VIRT_V2V_IMAGE"
+        echo "  virt_v2v_xfs:   $NFC_VIRT_V2V_IMAGE_XFS"
+        echo "  deep_inspection:$NFC_DEEP_INSPECTION_IMAGE"
+        echo "  deep_xfs:       $NFC_DEEP_INSPECTION_IMAGE_XFS"
+        echo "  vddk_image:     $NFC_CONTROLLER_VDDK_IMAGE"
+
+        patch_json=$(CTRL="$NFC_CONTROLLER_IMAGE" V2V="$NFC_VIRT_V2V_IMAGE" V2VX="$NFC_VIRT_V2V_IMAGE_XFS" \
+          DEEP="$NFC_DEEP_INSPECTION_IMAGE" DEEPX="$NFC_DEEP_INSPECTION_IMAGE_XFS" VDDK="$NFC_CONTROLLER_VDDK_IMAGE" \
+          python3 - <<'PY'
 import json, os
 print(json.dumps({"spec": {
   "controller_image_fqin": os.environ["CTRL"],
@@ -272,7 +291,52 @@ print(json.dumps({"spec": {
 }}))
 PY
 )
-      oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=merge -p "$patch_json"
+        oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=merge -p "$patch_json"
+      else
+        # Modern MTV: leave CSV/operator images unset (track upgrades) + go-nfc as
+        # transfer image only. Do NOT re-pin controller/virt-v2v/deep from RELATED env —
+        # that drifts from CSV updates. Optional STOCK_* env still allows an explicit pin.
+        echo "Clearing ForkliftController Belay/NFC image overlays (use stock MTV from operator)..."
+        _forklift_clear_image_fields \
+          /spec/controller_image_fqin \
+          /spec/virt_v2v_image_fqin \
+          /spec/virt_v2v_image_xfs_fqin \
+          /spec/deep_inspection_image_fqin \
+          /spec/deep_inspection_image_xfs_fqin
+
+        if [[ -n "${STOCK_CONTROLLER_IMAGE:-}${STOCK_VIRT_V2V_IMAGE:-}${STOCK_VIRT_V2V_IMAGE_XFS:-}${STOCK_DEEP_INSPECTION_IMAGE:-}${STOCK_DEEP_INSPECTION_IMAGE_XFS:-}" ]]; then
+          echo "Applying optional STOCK_* ForkliftController image pins for NFC..."
+          patch_json=$(CTRL="${STOCK_CONTROLLER_IMAGE:-}" V2V="${STOCK_VIRT_V2V_IMAGE:-}" V2VX="${STOCK_VIRT_V2V_IMAGE_XFS:-}" \
+            DEEP="${STOCK_DEEP_INSPECTION_IMAGE:-}" DEEPX="${STOCK_DEEP_INSPECTION_IMAGE_XFS:-}" python3 - <<'PY'
+import json, os
+spec = {}
+for env_key, field in (
+    ("CTRL", "controller_image_fqin"),
+    ("V2V", "virt_v2v_image_fqin"),
+    ("V2VX", "virt_v2v_image_xfs_fqin"),
+    ("DEEP", "deep_inspection_image_fqin"),
+    ("DEEPX", "deep_inspection_image_xfs_fqin"),
+):
+    val = os.environ.get(env_key) or ""
+    if val:
+        spec[field] = val
+print(json.dumps({"spec": spec}))
+PY
+)
+          oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=merge -p "$patch_json"
+        else
+          echo "Leaving controller/virt-v2v/deep images unset (stock MTV from operator CSV)."
+        fi
+
+        echo "Setting ForkliftController vddk_image (NFC transfer=go-nfc): $NFC_CONTROLLER_VDDK_IMAGE"
+        patch_json=$(VDDK="$NFC_CONTROLLER_VDDK_IMAGE" python3 - <<'PY'
+import json, os
+print(json.dumps({"spec": {"vddk_image": os.environ["VDDK"]}}))
+PY
+)
+        oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=merge -p "$patch_json"
+      fi
+
       echo "Disabling ForkliftController feature_copy_appliance (NFC path)..."
       oc patch forkliftcontroller forklift-controller -n "$SourceMTVns" --type=merge \
         -p '{"spec":{"feature_copy_appliance":"false"}}' 2>/dev/null || true

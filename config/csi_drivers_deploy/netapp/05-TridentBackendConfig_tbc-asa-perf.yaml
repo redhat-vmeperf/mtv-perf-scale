@@ -1,0 +1,15 @@
+# Edit managementLIF + svm per lab (from BWS / env — never commit real endpoints).
+apiVersion: trident.netapp.io/v1
+kind: TridentBackendConfig
+metadata:
+  name: tbc-asa-perf
+  namespace: trident
+spec:
+  version: 1
+  backendName: tbc-asa-perf
+  storageDriverName: ontap-san
+  managementLIF: REPLACE_WITH_STORAGE_NETAPP_ASA_MGMT_IP
+  svm: REPLACE_WITH_ONTAP_SVM
+  sanType: iscsi
+  credentials:
+    name: netapp-backend-secret

@@ -1,0 +1,14 @@
+# Target SC for Pure offload TCs 13.x (mtv-perf-scale: pure-perf-iscsi)
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: pure-perf-iscsi
+  annotations:
+    copy-offload: "true"
+provisioner: pxd.portworx.com
+parameters:
+  backend: pure_block
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+# Immediate matches IBM/NetApp offload SCs (populator needs volume before schedule)
+volumeBindingMode: Immediate

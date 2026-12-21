@@ -1,0 +1,13 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  annotations:
+    copy-offload: 'true'
+  name: netapp-asa-perf-iscsi
+parameters:
+  backendType: ontap-san
+  storagePools: tbc-asa-perf:.*
+provisioner: csi.trident.netapp.io
+reclaimPolicy: Delete
+volumeBindingMode: Immediate
+allowVolumeExpansion: true

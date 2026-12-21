@@ -1,0 +1,11 @@
+# OwnNamespace — Portworx supports OwnNamespace / Single / Multi / All.
+# Keep scoped to portworx (same idea as ibm-block-csi; avoid openshift-operators).
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: portworx-operators
+  namespace: portworx
+spec:
+  targetNamespaces:
+  - portworx
+  upgradeStrategy: Default

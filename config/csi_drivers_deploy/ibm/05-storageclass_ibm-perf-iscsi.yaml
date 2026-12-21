@@ -1,0 +1,15 @@
+allowVolumeExpansion: true
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  annotations:
+    copy-offload: 'true'
+  name: ibm-perf-iscsi
+parameters:
+  csi.storage.k8s.io/secret-name: ibm-backend-secret
+  csi.storage.k8s.io/secret-namespace: ibm-block-csi
+  pool: Pool0
+  volume_name_prefix: ibm-perf
+provisioner: block.csi.ibm.com
+reclaimPolicy: Delete
+volumeBindingMode: Immediate

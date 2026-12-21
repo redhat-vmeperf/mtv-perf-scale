@@ -1,0 +1,11 @@
+# Optional when installing via GitHub YAML (02). Not used for OperatorHub Subscription.
+# OwnNamespace is fine for IBM (unlike Trident).
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: ibm-block-csi-vs4tq
+  namespace: ibm-block-csi
+spec:
+  targetNamespaces:
+  - ibm-block-csi
+  upgradeStrategy: Default
